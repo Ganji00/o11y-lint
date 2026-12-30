@@ -1,0 +1,4 @@
+.git
+.github
+*.md
+!THIRD_PARTY.md

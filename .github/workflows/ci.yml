@@ -1,0 +1,52 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: shellcheck bin/o11y-lint
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:latest -color
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Run test suite inside the image
+        run: docker build --progress=plain --target test .
+      - run: docker build -t o11y-lint:ci .
+      - name: Action accepts valid files
+        uses: ./
+        with:
+          image: o11y-lint:ci
+          command: loki
+          files: tests/**/loki-good.yml
+      - name: Action rejects invalid files
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          image: o11y-lint:ci
+          command: loki
+          files: |
+            tests/fixtures/loki-good.yml
+            tests/fixtures/loki-bad.yml
+      - name: Assert the invalid file failed the step
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: test "$OUTCOME" = failure
