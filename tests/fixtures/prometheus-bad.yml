@@ -1,0 +1,5 @@
+global: {scrape_intervall: 30s}
+rule_files: [rules-good.yml]
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]

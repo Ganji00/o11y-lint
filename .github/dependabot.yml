@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}
+    # "fix" makes release-please cut a patch release for tool bumps.
+    commit-message: {prefix: "fix(deps)"}
+    groups:
+      tools: {patterns: ["*"]}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: "ci(deps)"}
+    groups:
+      actions: {patterns: ["*"]}
