@@ -63,4 +63,4 @@ docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:latest
 
 ## Releases
 
-release-please keeps a release PR open, based on Conventional Commits. Merging it tags the version, pushes the image to GHCR and moves the `v0` tag. CI on that PR waits for a maintainer to approve the run. Don't edit `CHANGELOG.md` or the image version in `action.yml` by hand.
+release-please keeps a release PR open, based on Conventional Commits. Merging it tags the version, pushes the image to GHCR, moves the `v0` tag and copies the image to Docker Hub. If only the copy fails, run the `Docker Hub` workflow by hand with the version. CI on that PR waits for a maintainer to approve the run. Don't edit `CHANGELOG.md` or the image version in `action.yml` by hand.
