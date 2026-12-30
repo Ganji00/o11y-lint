@@ -36,6 +36,15 @@ FAIL  loki  loki.yml
 
 Failures show up as annotations on the pull request.
 
+## Image
+
+The same image is on both registries, for amd64 and arm64:
+
+- `ghcr.io/ganji00/o11y-lint`
+- `ganji00/o11y-lint` on [Docker Hub](https://hub.docker.com/r/ganji00/o11y-lint)
+
+Tags: `0.1.0` (exact version), `0.1` (latest patch), `latest`.
+
 ## Commands
 
 | Command | Validates | Runs |

@@ -1,0 +1,32 @@
+name: Docker Hub
+# Copies a released image from GHCR, so both registries serve the same digest.
+# Run it by hand to retry a failed copy.
+on:
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+    secrets:
+      DOCKERHUB_TOKEN: {required: true}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version, for example 0.1.0
+        required: true
+permissions: {}
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    env:
+      SOURCE: ghcr.io/ganji00/o11y-lint
+      TARGET: docker.io/${{ vars.DOCKERHUB_USERNAME }}/o11y-lint
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Copy tags
+        run: |
+          for tag in "$VERSION" "${VERSION%.*}" latest; do
+            docker buildx imagetools create --tag "$TARGET:$tag" "$SOURCE:$tag"
+          done
