@@ -73,6 +73,10 @@ The image has a shell, so it can be a job image. Clear the entrypoint and call `
 - Deeper Prometheus rule linting, such as checks against a live server: [cloudflare/pint](https://github.com/cloudflare/pint).
 - Grafana dashboards: [grafana/dashboard-linter](https://github.com/grafana/dashboard-linter).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 Code is Apache-2.0. The image also contains upstream AGPL-3.0 (unmodified) and Apache-2.0 binaries, see [THIRD_PARTY.md](THIRD_PARTY.md). Not affiliated with Grafana Labs or the CNCF.
