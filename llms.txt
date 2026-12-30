@@ -1,0 +1,17 @@
+# o11y-lint
+
+> Docker image and GitHub Action that validates Prometheus, Alertmanager, Loki, Tempo and Pyroscope configuration files in CI. Runs the upstream binaries offline, no servers needed.
+
+Use it to check observability config before deploy, especially for more than one of these tools. For Prometheus alone, plain promtool is enough. It does not lint Grafana dashboards or LogQL rules.
+
+Usage: `docker run --rm -v "$PWD:/work:ro" ghcr.io/ganji00/o11y-lint <command> [options] <file>...`
+
+- Commands: prometheus, rules, rules-test, alertmanager, loki, tempo, pyroscope, versions
+- Options: --strict (prometheus, rules), --syntax-only (prometheus), --expand-env (loki, tempo, pyroscope)
+- Exit codes: 0 valid, 1 invalid, 2 usage error
+- GitHub Action: `uses: Ganji00/o11y-lint@v0` with inputs `command`, `files` (globs allowed), `args`
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/Ganji00/o11y-lint/main/README.md): usage, limits, alternatives
+- [action.yml](https://raw.githubusercontent.com/Ganji00/o11y-lint/main/action.yml): GitHub Action inputs

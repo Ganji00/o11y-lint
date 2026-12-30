@@ -1,0 +1,46 @@
+name: o11y-lint
+description: Validate Prometheus, Alertmanager, Loki, Tempo and Pyroscope configs and rules
+author: Mateusz Kiersnowski
+branding: {icon: check-circle, color: orange}
+inputs:
+  command:
+    description: "One of: prometheus, rules, rules-test, alertmanager, loki, tempo, pyroscope"
+    required: true
+  files:
+    description: Files or globs, separated by spaces or newlines. ** is supported. Paths with spaces are not.
+    required: true
+  args:
+    description: Extra options, for example --strict or --syntax-only
+    default: ""
+  image:
+    description: Container image to run
+    default: ghcr.io/ganji00/o11y-lint:0.1.0 # x-release-please-version
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      # Inputs go through env, never into the script text, to prevent injection.
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_IMAGE: ${{ inputs.image }}
+      run: |
+        shopt -s globstar nullglob
+        cd "$GITHUB_WORKSPACE"
+        files=()
+        while read -ra patterns; do
+          for pattern in "${patterns[@]}"; do
+            # shellcheck disable=SC2206 # glob expansion is the point
+            matches=($pattern)
+            if [ ${#matches[@]} -eq 0 ]; then
+              echo "::error title=o11y-lint::No files match: $pattern"
+              exit 1
+            fi
+            files+=("${matches[@]}")
+          done
+        done <<< "$INPUT_FILES"
+        read -ra args <<< "$INPUT_ARGS"
+        docker run --rm --network none -e GITHUB_ACTIONS \
+          -v "$GITHUB_WORKSPACE:/work:ro" "$INPUT_IMAGE" \
+          "$INPUT_COMMAND" "${args[@]}" -- "${files[@]}"

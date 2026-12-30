@@ -1,0 +1,156 @@
+#!/bin/sh
+# One interface over the config validators of the Prometheus and Grafana stack.
+# Exit codes: 0 all files valid, 1 at least one file invalid, 2 usage error.
+set -eu
+
+# Pyroscope has no verify flag. It parses the config before resolving -target,
+# so an unknown target is only reported once the config has been accepted.
+PYROSCOPE_SENTINEL='o11y-lint-config-check'
+
+usage() {
+  cat <<'USAGE'
+Usage: o11y-lint <command> [options] <file>...
+
+Commands:
+  prometheus     Validate Prometheus config           (promtool check config)
+  rules          Validate Prometheus rule files       (promtool check rules)
+  rules-test     Run Prometheus rule unit tests       (promtool test rules)
+  alertmanager   Validate Alertmanager config         (amtool check-config)
+  loki           Validate Loki config                 (loki -verify-config)
+  tempo          Validate Tempo config                (tempo -config.verify)
+  pyroscope      Validate Pyroscope config            (no upstream equivalent)
+  versions       Print bundled tool versions
+
+Options:
+  --strict       Treat lint warnings as errors        (prometheus, rules)
+  --syntax-only  Do not check that referenced files exist  (prometheus)
+  --expand-env   Expand ${VAR} from the environment   (loki, tempo, pyroscope)
+  -h, --help     Show this help
+
+Exit codes: 0 valid, 1 invalid, 2 usage error
+USAGE
+}
+
+die() {
+  echo "o11y-lint: $*" >&2
+  echo "Run 'o11y-lint --help' for usage." >&2
+  exit 2
+}
+
+versions() {
+  # Some tools log before printing the version, so match the version line.
+  for tool in promtool amtool; do
+    "$tool" --version 2>&1 | grep "^$tool, version"
+  done
+  for tool in loki tempo pyroscope; do
+    "$tool" -version 2>&1 | grep "^$tool, version"
+  done
+}
+
+check_pyroscope() {
+  # Expected to exit non-zero either way, so the message decides.
+  pyro_out=$(timeout 60 pyroscope -config.show_banner=false "$@" \
+    -target="$PYROSCOPE_SENTINEL" 2>&1) || true
+  case $pyro_out in
+    *"unrecognised module name: $PYROSCOPE_SENTINEL"*) return 0 ;;
+  esac
+  printf '%s\n' "$pyro_out"
+  return 1
+}
+
+check() {
+  file=$1
+  set --
+  case $command in
+    prometheus)
+      [ "$strict" = 0 ] || set -- "$@" --lint-fatal
+      [ "$syntax_only" = 0 ] || set -- "$@" --syntax-only
+      promtool check config "$@" "$file"
+      ;;
+    rules)
+      [ "$strict" = 0 ] || set -- "$@" --lint-fatal
+      promtool check rules "$@" "$file"
+      ;;
+    rules-test) promtool test rules "$file" ;;
+    alertmanager) amtool check-config "$file" ;;
+    loki | tempo | pyroscope)
+      [ "$expand_env" = 0 ] || set -- "$@" -config.expand-env=true
+      set -- "$@" -config.file="$file"
+      case $command in
+        loki) loki -verify-config "$@" ;;
+        tempo) tempo -config.verify=true "$@" ;;
+        pyroscope) check_pyroscope "$@" ;;
+      esac
+      ;;
+  esac
+}
+
+# Escape text for GitHub workflow commands.
+gh_escape() {
+  printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' |
+    awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }'
+}
+
+[ $# -gt 0 ] || { usage >&2; exit 2; }
+
+command=$1
+shift
+case $command in
+  -h | --help | help) usage; exit 0 ;;
+  versions | --version) versions; exit 0 ;;
+  prometheus | rules | rules-test | alertmanager | loki | tempo | pyroscope) ;;
+  *) die "unknown command: $command" ;;
+esac
+
+strict=0
+syntax_only=0
+expand_env=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --strict)
+      case $command in prometheus | rules) ;; *) die "--strict is not supported by $command" ;; esac
+      strict=1
+      ;;
+    --syntax-only)
+      [ "$command" = prometheus ] || die "--syntax-only is not supported by $command"
+      syntax_only=1
+      ;;
+    --expand-env)
+      case $command in loki | tempo | pyroscope) ;; *) die "--expand-env is not supported by $command" ;; esac
+      expand_env=1
+      ;;
+    -h | --help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) die "unknown option: $1" ;;
+    *) break ;;
+  esac
+  shift
+done
+
+[ $# -gt 0 ] || die "$command needs at least one file"
+
+failed=0
+for path in "$@"; do
+  if [ ! -f "$path" ]; then
+    output="file not found: $path"
+    rc=1
+  elif output=$(check "$path" 2>&1); then
+    rc=0
+  else
+    rc=1
+  fi
+
+  if [ "$rc" = 0 ]; then
+    echo "ok    $command  $path"
+    continue
+  fi
+
+  failed=1
+  echo "FAIL  $command  $path"
+  printf '%s\n' "$output" | sed 's/^/      /'
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "::error file=$path,title=o11y-lint $command::$(gh_escape "$output")"
+  fi
+done
+
+exit "$failed"

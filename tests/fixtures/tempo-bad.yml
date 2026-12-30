@@ -1,0 +1,6 @@
+server: {http_listen_port: 3200}
+storage:
+  trace:
+    backendd: local
+    local: {path: /tmp/tempo/blocks}
+    wal: {path: /tmp/tempo/wal}
